@@ -185,12 +185,54 @@
     #result.miss { display: block; background: #ffe0b0; color: #6a3a00; }
     #result button { margin-top: 8px; font-size: 16px; padding: 6px 16px; cursor: pointer; }
 
-    select { font-size: 18px; padding: 6px 10px; margin-bottom: 10px; cursor: pointer; }
+    select { font-size: 18px; padding: 6px 10px; cursor: pointer; }
+
+    /* ---------- level bar ---------- */
+    #level-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
+    #level-bar button, #builder button {
+      font-size: 15px;
+      padding: 7px 12px;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+    }
+    #level-bar button:hover, #builder button:hover { background: #eef; }
+
+    /* ---------- level builder ---------- */
+    #builder {
+      display: none;
+      width: 680px;
+      max-width: 100%;
+      box-sizing: border-box;
+      background: white;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+    body.building #builder { display: block; }
+    body.building #ide, body.building #level-bar, body.building #status { display: none; }
+    body.building #field { cursor: crosshair; touch-action: none; user-select: none; }
+    .b-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .b-row label { font-weight: bold; min-width: 50px; }
+    #b-title, #b-text { flex: 1; font-size: 16px; padding: 6px 8px; }
+    #b-cols, #b-rows { width: 56px; font-size: 16px; padding: 4px; }
+    #b-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    #builder .b-tool { display: flex; align-items: center; gap: 6px; }
+    .b-tool span { font-size: 22px; }
+    #builder .b-tool.selected { background: #ffe680; border-color: #c9a400; font-weight: bold; }
+    #builder #b-save { background: #50fa7b; border-color: #2a9d2a; font-weight: bold; }
+    .b-tip { color: #666; font-size: 14px; margin-bottom: 10px; }
   </style>
 </head>
 <body>
   <h1>🤖 Robot Field</h1>
-  <select id="level"></select>
+  <div id="level-bar">
+    <select id="level"></select>
+    <button id="new-level">🛠 New level</button>
+    <button id="edit-level">✏️ Edit</button>
+    <button id="delete-level">🗑 Delete</button>
+  </div>
   <div id="level-box">
     <div id="level-title"></div>
     <div id="level-text"></div>
@@ -220,11 +262,35 @@
       <div id="output-title">OUTPUT</div>
       <div id="log"></div>
     </div>
+
+    <div id="builder">
+      <div class="b-row">
+        <label for="b-title">Name</label>
+        <input id="b-title" placeholder="My cool level" maxlength="40">
+      </div>
+      <div class="b-row">
+        <label for="b-text">Task</label>
+        <input id="b-text" placeholder="What should the player do? (optional)" maxlength="200">
+      </div>
+      <div class="b-row">
+        <label>Size</label>
+        <input id="b-cols" type="number" min="3" max="16"> wide ×
+        <input id="b-rows" type="number" min="3" max="12"> tall
+      </div>
+      <div id="b-palette"></div>
+      <div class="b-tip">Pick a tile, then click or drag on the field to paint it.
+        To move the robot 🤖 or the star ⭐, pick it and click where it should go.</div>
+      <div class="b-row">
+        <button id="b-save">💾 Save &amp; play</button>
+        <button id="b-cancel">✖ Cancel</button>
+      </div>
+    </div>
   </div>
 
   <script src="levels.js"></script>
   <script src="editor.js"></script>
   <script src="engine.js"></script>
+  <script src="builder.js"></script>
   <script>Engine.init();</script>
 </body>
 </html>

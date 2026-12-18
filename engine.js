@@ -14,8 +14,9 @@ const Engine = (() => {
 
   const commands = [];
 
-  // Level state
-  let levelIndex = 0;
+  // Level state. A level key is a number for the built-in levels (levels.js)
+  // and "c<id>" for levels made in the level builder.
+  let levelKey = 0;
   let grid = [];       // grid[y][x] = map character
   let tiles = {};      // "x,y" -> tile element, so it can be removed later
   let start, star, pos;
@@ -41,6 +42,23 @@ const Engine = (() => {
     try { localStorage.setItem("robot." + key, JSON.stringify(value)); } catch {}
   }
   let solved = loadSaved("solved", []);
+  let customLevels = loadSaved("custom", []); // [{ id, title, text, map }]
+
+  const isCustom = (key) => typeof key === "string";
+  function getLevel(key) {
+    return isCustom(key) ? customLevels.find((l) => "c" + l.id === key) : LEVELS[key];
+  }
+  // Turn a saved or <select> value into a valid level key.
+  function toKey(value) {
+    if (typeof value === "string" && value.startsWith("c")) {
+      return getLevel(value) ? value : 0;
+    }
+    const i = Number(value);
+    return Number.isInteger(i) && LEVELS[i] ? i : 0;
+  }
+  function levelName(key) {
+    return isCustom(key) ? `🛠 ${getLevel(key).title}` : `Level ${key + 1}: ${LEVELS[key].title}`;
+  }
 
   // ---------- drawing ----------
   function place(el, x, y) {
@@ -72,18 +90,31 @@ const Engine = (() => {
 
   function fillLevelSelect() {
     levelSelect.innerHTML = "";
-    LEVELS.forEach((lvl, i) => {
-      const opt = document.createElement("option");
-      opt.value = i;
-      opt.textContent = `${solved.includes(i) ? "✅" : "⬜"} Level ${i + 1}: ${lvl.title}`;
-      levelSelect.appendChild(opt);
-    });
-    levelSelect.value = levelIndex;
+    const group = (label, keys) => {
+      if (!keys.length) return;
+      const g = document.createElement("optgroup");
+      g.label = label;
+      for (const key of keys) {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = `${solved.includes(key) ? "✅" : "⬜"} ${levelName(key)}`;
+        g.appendChild(opt);
+      }
+      levelSelect.appendChild(g);
+    };
+    group("Levels", LEVELS.map((_, i) => i));
+    group("My levels", customLevels.map((l) => "c" + l.id));
+    levelSelect.value = levelKey;
   }
 
-  // Build the field from the level map.
-  function buildLevel() {
-    const lvl = LEVELS[levelIndex];
+  function showLevelInfo(key, lvl) {
+    $("level-title").textContent = key === null ? lvl.title : levelName(key);
+    $("level-text").textContent = lvl.text || "A level made by you! Bring the robot to the star.";
+    $("level-commands").textContent = lvl.commands ? "Commands: " + lvl.commands.join(", ") : "";
+  }
+
+  // Build the field from a level's map.
+  function buildLevel(lvl) {
     const rows = lvl.map.length;
     const cols = lvl.map[0].length;
 
@@ -92,11 +123,7 @@ const Engine = (() => {
     field.style.height = rows * CELL + "px";
     field.style.backgroundSize = `${CELL}px ${CELL}px`;
 
-    $("level-title").textContent = `Level ${levelIndex + 1}: ${lvl.title}`;
-    $("level-text").textContent = lvl.text;
-    $("level-commands").textContent = "Commands: " + lvl.commands.join(", ");
-
-    grid = lvl.map.map((row) => row.split(""));
+    grid = lvl.map.map((row) => [...row]);
     tiles = {};
     coinsTotal = 0;
     for (let y = 0; y < rows; y++) {
@@ -249,13 +276,17 @@ const Engine = (() => {
   }
 
   // ---------- running ----------
-  function reset() {
+  // Stop any run and put everything back to the start of the level.
+  // `preview` is used by the level builder to show a level being made.
+  function reset(preview) {
     runId++;
     running = false;
     startBtn.disabled = false;
     resultBox.className = "";
     resultBox.innerHTML = "";
-    buildLevel();
+    const lvl = preview || getLevel(levelKey);
+    showLevelInfo(preview ? null : levelKey, lvl);
+    buildLevel(lvl);
     pos = { ...start };
     coinsLeft = coinsTotal;
     hasKey = false;
@@ -344,15 +375,16 @@ const Engine = (() => {
       $("target").classList.add("reached");
       resultBox.className = "win";
       resultBox.textContent = "🎉 Level solved!";
-      if (!solved.includes(levelIndex)) {
-        solved.push(levelIndex);
+      if (!solved.includes(levelKey)) {
+        solved.push(levelKey);
         save("solved", solved);
         fillLevelSelect();
       }
-      if (levelIndex + 1 < LEVELS.length) {
+      if (isCustom(levelKey)) return;
+      if (levelKey + 1 < LEVELS.length) {
         const next = document.createElement("button");
         next.textContent = "Next level ▶";
-        next.onclick = () => setLevel(levelIndex + 1);
+        next.onclick = () => setLevel(levelKey + 1);
         resultBox.appendChild(document.createElement("br"));
         resultBox.appendChild(next);
       } else {
@@ -376,31 +408,64 @@ const Engine = (() => {
   }
 
   // Each level keeps its own program, saved in the browser.
-  function starterCode(i) {
-    return `// Level ${i + 1}: ${LEVELS[i].title}\n// Write your commands below, then press Start (or Ctrl+Enter).\n\n`;
+  function starterCode(key) {
+    return `// ${levelName(key)}\n// Write your commands below, then press Start (or Ctrl+Enter).\n\n`;
   }
 
-  function setLevel(i) {
-    levelIndex = Math.max(0, Math.min(LEVELS.length - 1, Number(i) || 0));
-    save("level", levelIndex);
-    levelSelect.value = levelIndex;
+  let levelChangeHandler = () => {};
+
+  function setLevel(value) {
+    levelKey = toKey(value);
+    save("level", levelKey);
+    levelSelect.value = levelKey;
     reset();
-    Editor.setValue(loadSaved("code." + levelIndex, null) ?? starterCode(levelIndex));
+    Editor.setValue(loadSaved("code." + levelKey, null) ?? starterCode(levelKey));
     Editor.focus();
+    levelChangeHandler(levelKey);
+  }
+
+  // ---------- levels made in the level builder ----------
+  // Save a level ({ id?, title, text, map }) and return its key.
+  function saveCustom(level) {
+    const id = level.id || Date.now().toString(36);
+    const entry = { id, title: level.title, text: level.text, map: level.map };
+    const i = customLevels.findIndex((l) => l.id === id);
+    if (i >= 0) customLevels[i] = entry;
+    else customLevels.push(entry);
+    save("custom", customLevels);
+    // A changed level has to be solved again.
+    solved = solved.filter((k) => k !== "c" + id);
+    save("solved", solved);
+    fillLevelSelect();
+    return "c" + id;
+  }
+
+  function deleteCustom(key) {
+    customLevels = customLevels.filter((l) => "c" + l.id !== key);
+    save("custom", customLevels);
+    solved = solved.filter((k) => k !== key);
+    save("solved", solved);
+    try { localStorage.removeItem("robot.code." + key); } catch {}
+    fillLevelSelect();
   }
 
   startBtn.addEventListener("click", run);
-  $("reset").addEventListener("click", reset);
+  $("reset").addEventListener("click", () => reset());
   levelSelect.addEventListener("change", () => setLevel(levelSelect.value));
   Editor.onRun(run);
-  Editor.onChange(() => save("code." + levelIndex, Editor.getValue()));
+  Editor.onChange(() => save("code." + levelKey, Editor.getValue()));
 
   function init() {
     fillLevelSelect();
     setLevel(loadSaved("level", 0));
   }
 
-  return { addMove, addJump, init };
+  return {
+    CELL, addMove, addJump, init, setLevel, getLevel, isCustom, saveCustom, deleteCustom,
+    currentKey: () => levelKey,
+    preview: (level) => reset(level),
+    onLevelChange(fn) { levelChangeHandler = fn; },
+  };
 })();
 
 // ===== Commands for program.js =====
