@@ -1,12 +1,14 @@
 // ===== Core engine =====
-// program.js calls commands like moveRight(5) or jumpRight(). They don't move
-// the robot right away; they add commands to a list. The Start button then
-// plays the list back one step at a time on the chosen level (levels.js).
+// When Start is pressed, the program from the editor runs. Commands like
+// moveRight(5) or jumpRight() don't move the robot right away; they add
+// commands to a list. The list is then played back one step at a time on the
+// chosen level (levels.js), highlighting each command's line in the editor.
 
 const Engine = (() => {
   const CELL = 44;          // cell size in pixels
   const STEP_DELAY = 180;   // ms per step; lower is faster
   const JUMP_DELAY = 420;   // ms per jump
+  const MAX_COMMANDS = 500; // stops loops that never end
 
   const TILE_EMOJI = { "#": "🪨", T: "🌳", c: "🪙", k: "🔑", D: "🚪" };
 
@@ -21,7 +23,6 @@ const Engine = (() => {
 
   // Run state
   let running = false;
-  let finished = false;
   let runId = 0; // goes up on every reset, so an old run knows to stop
 
   const $ = (id) => document.getElementById(id);
@@ -127,34 +128,73 @@ const Engine = (() => {
     makeTile(pos.x, pos.y, "trail", "");
   }
 
-  function showError(msg) {
-    errorBox.textContent = "😕 " + msg;
+  function showError(msg, codeLine) {
+    errorBox.textContent = "😕 " + msg + (codeLine ? `\n(line ${codeLine})` : "");
     errorBox.style.display = "block";
+    Editor.markLine(codeLine, "line-error");
+  }
+
+  function hideError() {
+    errorBox.textContent = "";
+    errorBox.style.display = "none";
   }
 
   // ---------- program commands ----------
+  // Which line of the editor is calling us right now? The program runs with
+  // the name "program.js", so we can find its line in the call stack.
+  function callerLine(err = new Error()) {
+    const m = /program\.js:(\d+)/.exec(err.stack || "");
+    return m ? Number(m[1]) : null;
+  }
+
   function addCommand(cmd) {
+    if (commands.length >= MAX_COMMANDS) {
+      throw new Error(`Too many commands (more than ${MAX_COMMANDS}). Is there a loop that never stops?`);
+    }
     const line = document.createElement("div");
     line.className = "cmd";
     line.textContent = cmd.label;
     log.appendChild(line);
-    commands.push({ ...cmd, line });
+    commands.push({ ...cmd, line, codeLine: callerLine() });
   }
 
   function addMove(name, dx, dy, steps) {
     if (typeof steps !== "number" || !Number.isInteger(steps) || steps < 0) {
-      showError(`${name}(${steps}): use a whole number, like ${name}(5)`);
-      return;
+      throw new Error(`${name}(${steps === undefined ? "" : steps}): put a whole number in the brackets, like ${name}(5)`);
     }
     addCommand({ type: "move", dx, dy, steps, label: `${name}(${steps})` });
   }
 
   function addJump(name, dx, dy, argCount) {
     if (argCount > 0) {
-      showError(`${name}() doesn't need a number. A jump always goes over one cell.`);
-      return;
+      throw new Error(`${name}() doesn't need a number. A jump always goes over one cell.`);
     }
     addCommand({ type: "jump", dx, dy, label: `${name}()` });
+  }
+
+  // Run the code from the editor to build the command list.
+  // Returns false if the code has a mistake.
+  function compile() {
+    commands.length = 0;
+    log.innerHTML = "";
+    hideError();
+    const code = Editor.getValue();
+    try {
+      // Wrapped in a function so `let i` can be used again on the next run.
+      // Everything stays on line 1 so the line numbers match the editor.
+      (0, eval)("(function(){" + code + "\n})()\n//# sourceURL=program.js");
+    } catch (e) {
+      showError(friendlyError(e), callerLine(e) ?? e.lineNumber);
+      return false;
+    }
+    return true;
+  }
+
+  function friendlyError(e) {
+    const m = /^(\w+) is not defined$/.exec(e.message);
+    if (m) return `I don't know "${m[1]}". Check the spelling (big and small letters matter!).`;
+    if (e instanceof SyntaxError) return `Something is written wrong: ${e.message}. Check your brackets ( ) { } and semicolons.`;
+    return e.message;
   }
 
   // ---------- rules ----------
@@ -212,7 +252,6 @@ const Engine = (() => {
   function reset() {
     runId++;
     running = false;
-    finished = false;
     startBtn.disabled = false;
     resultBox.className = "";
     resultBox.innerHTML = "";
@@ -227,23 +266,31 @@ const Engine = (() => {
     drawHero();
     hero.offsetHeight; // apply the jump to start instantly, without animating
     hero.style.transition = "";
-    commands.forEach((c) => {
-      c.line.className = "cmd";
-      c.line.textContent = c.label;
-    });
+    Editor.clearMarks();
+    Editor.setReadOnly(false);
+    hideError();
+    commands.length = 0;
+    log.innerHTML = '<div class="cmd">Press ▶ Start (or Ctrl+Enter) to run your program.</div>';
   }
 
   async function run() {
     if (running) return;
-    if (finished) reset(); // pressing Start after a finished run starts over
+    reset();
+    if (!compile()) return;
+    if (commands.length === 0) {
+      log.innerHTML = '<div class="cmd">Your program has no commands yet. Try typing moveRight(3);</div>';
+      return;
+    }
     running = true;
     startBtn.disabled = true;
+    Editor.setReadOnly(true);
     const myRun = runId;
     const stopped = () => myRun !== runId;
     let fell = false;
 
     for (const cmd of commands) {
       cmd.line.className = "cmd running";
+      const runningMark = Editor.markLine(cmd.codeLine, "line-running");
       let problem = null;
       if (cmd.type === "move") {
         for (let i = 0; i < cmd.steps && !problem; i++) {
@@ -258,16 +305,19 @@ const Engine = (() => {
         if (stopped()) return;
       }
 
+      Editor.unmark(runningMark);
       if (problem === "splash") {
         fell = true;
         hero.textContent = "💦";
         cmd.line.textContent += "  💦 splash!";
         cmd.line.className = "cmd warn";
+        Editor.markLine(cmd.codeLine, "line-warn");
         break;
       }
       if (problem) {
         cmd.line.textContent += "  " + problem;
         cmd.line.className = "cmd warn";
+        Editor.markLine(cmd.codeLine, "line-warn");
       } else {
         cmd.line.className = "cmd done";
       }
@@ -276,8 +326,8 @@ const Engine = (() => {
     }
 
     running = false;
-    finished = true;
     startBtn.disabled = false;
+    Editor.setReadOnly(false);
     showResult(fell);
   }
 
@@ -325,27 +375,29 @@ const Engine = (() => {
     if (coinsLeft > 0) resultBox.textContent += ` And ${coinsMsg} still to collect.`;
   }
 
+  // Each level keeps its own program, saved in the browser.
+  function starterCode(i) {
+    return `// Level ${i + 1}: ${LEVELS[i].title}\n// Write your commands below, then press Start (or Ctrl+Enter).\n\n`;
+  }
+
   function setLevel(i) {
     levelIndex = Math.max(0, Math.min(LEVELS.length - 1, Number(i) || 0));
     save("level", levelIndex);
     levelSelect.value = levelIndex;
     reset();
+    Editor.setValue(loadSaved("code." + levelIndex, null) ?? starterCode(levelIndex));
+    Editor.focus();
   }
-
-  // Show mistakes in program.js (typos and so on) on the page.
-  window.addEventListener("error", (e) => {
-    showError(`${e.message}\n(line ${e.lineno} in ${(e.filename || "").split("/").pop()})`);
-  });
 
   startBtn.addEventListener("click", run);
   $("reset").addEventListener("click", reset);
   levelSelect.addEventListener("change", () => setLevel(levelSelect.value));
+  Editor.onRun(run);
+  Editor.onChange(() => save("code." + levelIndex, Editor.getValue()));
 
   function init() {
-    levelIndex = loadSaved("level", 0);
-    if (!LEVELS[levelIndex]) levelIndex = 0;
     fillLevelSelect();
-    reset();
+    setLevel(loadSaved("level", 0));
   }
 
   return { addMove, addJump, init };
