@@ -24,16 +24,18 @@
       align-items: center;
       margin: 20px;
     }
-    h1 { margin: 0 0 12px; }
-    #main { display: flex; flex-direction: column; gap: 12px; align-items: center; }
-    #main > div:first-child { display: flex; flex-direction: column; align-items: center; }
+    h1 { margin: 0 0 16px; }
+    /* wide screens: field on the left, everything else on the right */
+    #main { display: flex; gap: 24px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+    #play { position: sticky; top: 20px; display: flex; flex-direction: column; align-items: center; }
+    #panel { width: 560px; max-width: 100%; display: flex; flex-direction: column; }
     #level-box {
       background: white;
       border: 2px solid #ccc;
       border-radius: 6px;
       padding: 10px 14px;
       margin-bottom: 12px;
-      width: 680px;
+      width: 100%;
       max-width: 100%;
       box-sizing: border-box;
     }
@@ -93,7 +95,7 @@
 
     /* ---------- code editor window ---------- */
     #ide {
-      width: 680px;
+      width: 100%;
       max-width: 100%;
       background: #282a36;
       border-radius: 10px;
@@ -132,10 +134,10 @@
     #start { background: #50fa7b; color: #191a21; }
     #reset { background: #44475a; color: #f8f8f2; }
     #toolbar button:disabled { opacity: 0.5; cursor: default; }
-    .CodeMirror { height: 260px; font-size: 16px; }
+    .CodeMirror { height: 340px; font-size: 16px; }
     .plain-editor {
       width: 100%;
-      height: 260px;
+      height: 340px;
       box-sizing: border-box;
       background: #282a36;
       color: #f8f8f2;
@@ -167,7 +169,7 @@
       background: #1e1f29;
       color: #f8f8f2;
       padding: 8px 12px;
-      height: 110px;
+      height: 150px;
       overflow-y: auto;
       font: 14px monospace;
     }
@@ -196,7 +198,7 @@
     select { font-size: 18px; padding: 6px 10px; cursor: pointer; }
 
     /* ---------- level bar ---------- */
-    #level-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; }
+    #level-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
     #level-bar button, #builder button {
       font-size: 15px;
       padding: 7px 12px;
@@ -210,7 +212,7 @@
     /* ---------- level builder ---------- */
     #builder {
       display: none;
-      width: 680px;
+      width: 100%;
       max-width: 100%;
       box-sizing: border-box;
       background: white;
@@ -235,64 +237,66 @@
 </head>
 <body>
   <h1>🤖 Robot Field</h1>
-  <div id="level-bar">
-    <select id="level"></select>
-    <button id="new-level">🛠 New level</button>
-    <button id="edit-level">✏️ Edit</button>
-    <button id="delete-level">🗑 Delete</button>
-  </div>
-  <div id="level-box">
-    <div id="level-title"></div>
-    <div id="level-text"></div>
-    <div id="level-commands"></div>
-  </div>
   <div id="main">
-    <div>
+    <div id="play">
       <div id="field"><div id="hero">🤖</div></div>
       <div id="status"></div>
     </div>
 
-    <div id="ide">
-      <div id="titlebar">
-        <span class="dot" style="background:#ff5f56"></span>
-        <span class="dot" style="background:#ffbd2e"></span>
-        <span class="dot" style="background:#27c93f"></span>
-        <span id="tab">program.js</span>
-        <div id="toolbar">
-          <button id="start">▶ Start</button>
-          <button id="reset">↺ Reset</button>
+    <div id="panel">
+      <div id="level-bar">
+        <select id="level"></select>
+        <button id="new-level">🛠 New level</button>
+        <button id="edit-level">✏️ Edit</button>
+        <button id="delete-level">🗑 Delete</button>
+      </div>
+      <div id="level-box">
+        <div id="level-title"></div>
+        <div id="level-text"></div>
+        <div id="level-commands"></div>
+      </div>
+      <div id="ide">
+        <div id="titlebar">
+          <span class="dot" style="background:#ff5f56"></span>
+          <span class="dot" style="background:#ffbd2e"></span>
+          <span class="dot" style="background:#27c93f"></span>
+          <span id="tab">program.js</span>
+          <div id="toolbar">
+            <button id="start">▶ Start</button>
+            <button id="reset">↺ Reset</button>
+          </div>
         </div>
+        <div id="editor"></div>
+        <div id="hint-bar">Ctrl+Enter: run · Ctrl+Space: suggestions · your code is saved automatically</div>
+        <div id="error"></div>
+        <div id="result"></div>
+        <div id="output-title">OUTPUT</div>
+        <div id="log"></div>
       </div>
-      <div id="editor"></div>
-      <div id="hint-bar">Ctrl+Enter: run · Ctrl+Space: suggestions · your code is saved automatically</div>
-      <div id="error"></div>
-      <div id="result"></div>
-      <div id="output-title">OUTPUT</div>
-      <div id="log"></div>
-    </div>
 
-    <div id="builder">
-      <div class="b-row">
-        <label for="b-title">Name</label>
-        <input id="b-title" placeholder="My cool level" maxlength="40">
-      </div>
-      <div class="b-row">
-        <label for="b-text">Task</label>
-        <input id="b-text" placeholder="What should the player do? (optional)" maxlength="200">
-      </div>
-      <div class="b-row">
-        <label>Size</label>
-        <input id="b-cols" type="number" min="3" max="16"> wide ×
-        <input id="b-rows" type="number" min="3" max="12"> tall
-      </div>
-      <div id="b-palette"></div>
-      <div class="b-tip">Pick a tile, then click or drag on the field to paint it.
-        To move the robot 🤖 or the star ⭐, pick it and click where it should go.
-        Each colour has one key and one door: the key opens only the door of the same colour.</div>
-      <div id="b-msg"></div>
-      <div class="b-row">
-        <button id="b-save">💾 Save &amp; play</button>
-        <button id="b-cancel">✖ Cancel</button>
+      <div id="builder">
+        <div class="b-row">
+          <label for="b-title">Name</label>
+          <input id="b-title" placeholder="My cool level" maxlength="40">
+        </div>
+        <div class="b-row">
+          <label for="b-text">Task</label>
+          <input id="b-text" placeholder="What should the player do? (optional)" maxlength="200">
+        </div>
+        <div class="b-row">
+          <label>Size</label>
+          <input id="b-cols" type="number" min="3" max="16"> wide ×
+          <input id="b-rows" type="number" min="3" max="12"> tall
+        </div>
+        <div id="b-palette"></div>
+        <div class="b-tip">Pick a tile, then click or drag on the field to paint it.
+          To move the robot 🤖 or the star ⭐, pick it and click where it should go.
+          Each colour has one key and one door: the key opens only the door of the same colour.</div>
+        <div id="b-msg"></div>
+        <div class="b-row">
+          <button id="b-save">💾 Save &amp; play</button>
+          <button id="b-cancel">✖ Cancel</button>
+        </div>
       </div>
     </div>
   </div>
