@@ -10,7 +10,19 @@ const Engine = (() => {
   const JUMP_DELAY = 420;   // ms per jump
   const MAX_COMMANDS = 500; // stops loops that never end
 
-  const TILE_EMOJI = { "#": "🪨", T: "🌳", c: "🪙", k: "🔑", D: "🚪" };
+  const TILE_EMOJI = { "#": "🪨", T: "🌳", c: "🪙" };
+
+  // Keys and doors come in coloured pairs. A key opens only the door of its
+  // colour, and it's used up when the door opens.
+  const KEY_DOORS = [
+    { key: "k", door: "D", color: "red", dot: "🔴" },
+    { key: "b", door: "B", color: "blue", dot: "🔵" },
+    { key: "y", door: "Y", color: "yellow", dot: "🟡" },
+    { key: "p", door: "P", color: "purple", dot: "🟣" },
+  ];
+  const keyPair = (ch) => KEY_DOORS.find((p) => p.key === ch);
+  const doorPair = (ch) => KEY_DOORS.find((p) => p.door === ch);
+  const isSolid = (ch) => ch === "#" || ch === "T" || !!doorPair(ch);
 
   const commands = [];
 
@@ -20,7 +32,8 @@ const Engine = (() => {
   let grid = [];       // grid[y][x] = map character
   let tiles = {};      // "x,y" -> tile element, so it can be removed later
   let start, star, pos;
-  let coinsTotal = 0, coinsLeft = 0, hasKey = false;
+  let coinsTotal = 0, coinsLeft = 0;
+  const keys = new Set(); // colours of the keys the robot is carrying
 
   // Run state
   let running = false;
@@ -84,7 +97,9 @@ const Engine = (() => {
   function updateStatus() {
     const parts = [];
     if (coinsTotal > 0) parts.push(`🪙 ${coinsTotal - coinsLeft} / ${coinsTotal}`);
-    if (hasKey) parts.push("🔑 you have the key");
+    if (keys.size) {
+      parts.push("Keys: " + KEY_DOORS.filter((p) => keys.has(p.color)).map((p) => p.dot + "🔑").join(" "));
+    }
     statusBox.textContent = parts.join("    ");
   }
 
@@ -135,6 +150,10 @@ const Engine = (() => {
         else if (TILE_EMOJI[ch]) {
           if (ch === "c") coinsTotal++;
           tiles[x + "," + y] = makeTile(x, y, "thing", TILE_EMOJI[ch]);
+        } else if (keyPair(ch)) {
+          tiles[x + "," + y] = makeTile(x, y, "thing pair-" + keyPair(ch).color, "🔑");
+        } else if (doorPair(ch)) {
+          tiles[x + "," + y] = makeTile(x, y, "thing pair-" + doorPair(ch).color, "🚪");
         }
       }
     }
@@ -231,7 +250,8 @@ const Engine = (() => {
   function pickUp() {
     const ch = grid[pos.y][pos.x];
     if (ch === "c") { coinsLeft--; removeThing(pos.x, pos.y); }
-    if (ch === "k") { hasKey = true; removeThing(pos.x, pos.y); }
+    const pair = keyPair(ch);
+    if (pair) { keys.add(pair.color); removeThing(pos.x, pos.y); }
     updateStatus();
   }
 
@@ -242,9 +262,11 @@ const Engine = (() => {
     const ch = grid[ny][nx];
     if (ch === "#") return "💥 bumped into a rock!";
     if (ch === "T") return "💥 bumped into a tree!";
-    if (ch === "D") {
-      if (!hasKey) return "🔒 the door is locked!";
-      removeThing(nx, ny); // the key opens the door
+    const door = doorPair(ch);
+    if (door) {
+      if (!keys.has(door.color)) return `🔒 the ${door.color} door needs the ${door.color} key!`;
+      keys.delete(door.color); // the key opens the door and is used up
+      removeThing(nx, ny);
     }
     leaveTrail();
     pos = { x: nx, y: ny };
@@ -261,9 +283,9 @@ const Engine = (() => {
     if (!inside(lx, ly)) return "💥 can't jump out of the field!";
     const over = grid[my][mx];
     if (over === "T") return "🌳 the tree is too tall to jump over!";
-    if (over === "D") return "🚪 the door is too tall to jump over!";
+    if (doorPair(over)) return "🚪 the door is too tall to jump over!";
     const land = grid[ly][lx];
-    if (land === "#" || land === "T" || land === "D") return "💥 can't land there!";
+    if (isSolid(land)) return "💥 can't land there!";
     leaveTrail();
     pos = { x: lx, y: ly };
     hero.classList.remove("jumping");
@@ -289,7 +311,7 @@ const Engine = (() => {
     buildLevel(lvl);
     pos = { ...start };
     coinsLeft = coinsTotal;
-    hasKey = false;
+    keys.clear();
     updateStatus();
     hero.textContent = "🤖";
     hero.classList.remove("jumping");
@@ -461,7 +483,7 @@ const Engine = (() => {
   }
 
   return {
-    CELL, addMove, addJump, init, setLevel, getLevel, isCustom, saveCustom, deleteCustom,
+    CELL, KEY_DOORS, addMove, addJump, init, setLevel, getLevel, isCustom, saveCustom, deleteCustom,
     currentKey: () => levelKey,
     preview: (level) => reset(level),
     onLevelChange(fn) { levelChangeHandler = fn; },

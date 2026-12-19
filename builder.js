@@ -11,11 +11,17 @@ const Builder = (() => {
     { ch: "T", emoji: "🌳", name: "Tree" },
     { ch: "~", emoji: "🟦", name: "Water" },
     { ch: "c", emoji: "🪙", name: "Coin" },
-    { ch: "k", emoji: "🔑", name: "Key" },
-    { ch: "D", emoji: "🚪", name: "Door" },
     { ch: "R", emoji: "🤖", name: "Robot start" },
     { ch: "*", emoji: "⭐", name: "Star" },
   ];
+  // One key and one door of each colour.
+  for (const p of Engine.KEY_DOORS) {
+    const name = p.color[0].toUpperCase() + p.color.slice(1);
+    PALETTE.push({ ch: p.key, emoji: "🔑", name: name + " key", pair: p.color });
+    PALETTE.push({ ch: p.door, emoji: "🚪", name: name + " door", pair: p.color });
+  }
+  // Tiles that can be on the field only once: placing one moves it.
+  const UNIQUE = new Set(["R", "*", ...Engine.KEY_DOORS.flatMap((p) => [p.key, p.door])]);
 
   const $ = (id) => document.getElementById(id);
   const field = $("field");
@@ -33,7 +39,7 @@ const Builder = (() => {
     const btn = document.createElement("button");
     btn.className = "b-tool";
     btn.dataset.ch = p.ch;
-    btn.innerHTML = `<span>${p.emoji}</span>${p.name}`;
+    btn.innerHTML = `<span class="${p.pair ? "pair-" + p.pair : ""}">${p.emoji}</span>${p.name}`;
     btn.onclick = () => selectTool(p.ch);
     paletteBox.appendChild(btn);
   }
@@ -68,7 +74,7 @@ const Builder = (() => {
     if (here === tool) return;
     // The robot and the star can be moved, but not painted over.
     if (here === "R" || here === "*") return;
-    if (tool === "R" || tool === "*") {
+    if (UNIQUE.has(tool)) {
       const old = find(tool);
       if (old) map[old.y][old.x] = ".";
     }
@@ -137,6 +143,7 @@ const Builder = (() => {
     textInput.value = level.text || "";
     colsInput.value = draft.map[0].length;
     rowsInput.value = draft.map.length;
+    $("b-msg").textContent = "";
     document.body.classList.add("building");
     selectTool("#");
     show();
@@ -164,7 +171,19 @@ const Builder = (() => {
     else open({ title: "Copy of " + lvl.title, text: lvl.text, map: lvl.map });
   }
 
+  // A door without its key can never be opened.
+  function problem() {
+    for (const p of Engine.KEY_DOORS) {
+      if (find(p.door) && !find(p.key)) {
+        return `The ${p.dot} ${p.color} door has no key. Add the ${p.color} key or remove the door.`;
+      }
+    }
+    return "";
+  }
+
   function saveAndPlay() {
+    $("b-msg").textContent = problem();
+    if ($("b-msg").textContent) return;
     const key = Engine.saveCustom({
       id: draft.id,
       title: titleInput.value.trim() || "My level",

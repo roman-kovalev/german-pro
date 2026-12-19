@@ -5,7 +5,10 @@
 //   T  tree (blocks you, too tall to jump over)
 //   ~  water (jump over it, never walk into it!)
 //   c  coin (collect all coins before you finish)
-//   k  key  (opens doors)   D  door (needs a key)
+//   Keys and doors come in colour pairs. A key opens only the door of
+//   its colour, and it's used up when the door opens:
+//   k / D  red key / door      b / B  blue key / door
+//   y / Y  yellow key / door   p / P  purple key / door
 // All rows of a map must be the same length.
 
 const LEVELS = [
@@ -177,7 +180,7 @@ const LEVELS = [
   },
   {
     title: "The great maze",
-    text: "The final challenge: get both coins and the key, then open the door to the star. Plan the route on paper first!",
+    text: "A big challenge: get both coins and the key, then open the door to the star. Plan the route on paper first!",
     commands: ["everything you know"],
     map: [
       "R...#.......c",
@@ -187,6 +190,18 @@ const LEVELS = [
       "...~..kT..TT.",
       "TTTTTTTT.TT..",
       "*...D.......T",
+    ],
+  },
+  {
+    title: "Colour keys",
+    text: "Each key opens only the door of the SAME colour, and it's used up when the door opens. Which key do you need first?",
+    commands: ["everything you know"],
+    map: [
+      "R..T.b.T....",
+      ".k.T...T.*..",
+      "...Y...B....",
+      "TDTTTTTTTTTT",
+      "..........y.",
     ],
   },
 ];

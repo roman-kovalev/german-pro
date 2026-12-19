@@ -62,6 +62,14 @@
     .trail { background: rgba(255, 255, 255, 0.45); z-index: 0; }
     .water { background: #4aa3df; z-index: 1; }
     .thing { z-index: 1; }
+    /* coloured key and door pairs */
+    .pair-red, .pair-blue, .pair-yellow, .pair-purple { border-radius: 8px; border: 3px solid; }
+    .pair-red { background: rgba(255, 70, 70, 0.6); border-color: #c00; }
+    .pair-blue { background: rgba(70, 130, 255, 0.6); border-color: #1546b8; }
+    .pair-yellow { background: rgba(255, 220, 40, 0.7); border-color: #b89400; }
+    .pair-purple { background: rgba(170, 80, 230, 0.6); border-color: #6a1fa0; }
+    #b-msg { color: #c00; font-weight: bold; margin-bottom: 10px; }
+    #b-msg:empty { display: none; }
     #target {
       background: rgba(255, 215, 0, 0.5);
       animation: pulse 1s ease-in-out infinite alternate;
@@ -279,7 +287,9 @@
       </div>
       <div id="b-palette"></div>
       <div class="b-tip">Pick a tile, then click or drag on the field to paint it.
-        To move the robot 🤖 or the star ⭐, pick it and click where it should go.</div>
+        To move the robot 🤖 or the star ⭐, pick it and click where it should go.
+        Each colour has one key and one door: the key opens only the door of the same colour.</div>
+      <div id="b-msg"></div>
       <div class="b-row">
         <button id="b-save">💾 Save &amp; play</button>
         <button id="b-cancel">✖ Cancel</button>
